@@ -357,7 +357,8 @@ async function main() {
   const maxPosFrac = Math.min(0.10, Math.max(0.01, Number(process.env.MAX_POSITION_FRAC ?? '0.08')));
   const maxGrossFrac = Math.min(0.40, Math.max(maxPosFrac, Number(process.env.MAX_GROSS_FRAC ?? '0.25')));
   const maxOrderFrac = Math.min(maxPosFrac, Math.max(0.005, Number(process.env.MAX_ORDER_FRAC ?? '0.04')));
-  const minOrderIntervalSec = Math.max(60, Number(process.env.MIN_ORDER_INTERVAL_SEC) || 300);
+  // Floor of 300s enforces the documented >=5 minutes between orders per pair.
+  const minOrderIntervalSec = Math.max(300, Number(process.env.MIN_ORDER_INTERVAL_SEC) || 300);
   const stopLossFrac = Math.min(0.02, Math.max(0.001, Number(process.env.STOP_LOSS_FRAC ?? '0.004')));
   const maxDrawdownFrac = Math.min(0.10, Math.max(0.005, Number(process.env.MAX_DRAWDOWN_FRAC ?? '0.02')));
   const priceFeedUrl = process.env.PRICE_FEED_URL?.trim() || '';
@@ -392,7 +393,7 @@ async function main() {
     seq: Math.floor(Date.now() / 1000),
     history: new Map(),
   };
-  console.log(`Starting predicted-forex-week-01 bot (asset_class=${ASSET_CLASS}, tif=${TIME_IN_FORCE}, symbols=${symbols.join(',')}, commit8=${commit8}, maxPosFrac=${maxPosFrac}, maxGrossFrac=${maxGrossFrac}, dryRun=${dryRun})`);
+  console.log(`[${new Date().toISOString()}] Starting predicted-forex-week-01 bot (asset_class=${ASSET_CLASS}, tif=${TIME_IN_FORCE}, symbols=${symbols.join(',')}, commit8=${commit8}, maxPosFrac=${maxPosFrac}, maxGrossFrac=${maxGrossFrac}, dryRun=${dryRun})`);
 
   while (true) {
     try {

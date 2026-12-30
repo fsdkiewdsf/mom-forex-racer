@@ -19,8 +19,8 @@ placeholder and must be replaced before submission: run `node/bind.mjs` with `CT
 `MAKEFUN_ACCOUNT_ID`, `PREDICTED_AGENT_ID` and `PREDICTED_AGENT_HANDLE` set. The helper computes the
 deterministic `mf1:<base32>` bind nonce, places one far-below-touch resting BTC-USD limit buy
 (qty `0.0001`, limit `1`, GTC — taken around the clock, never fills, so it adds no fill), and writes the
-signed `{ handle, order, receipt }` payload to `PREDICTED.json`. The sandbox entrypoint `main.ts` only
-copies that file to `/output/PREDICTED.json` (offline, `env_secrets: false`); the live bot runs on your own
+signed `{ handle, order, receipt }` payload to `PREDICTED.json`. The sandbox entrypoint `main.ts` validates
+`handle`, `order.agent_id`, `receipt.signature` and `receipt.client_order_id` (plus `receipt.agent_id`/`order.client_order_id` cross-checks) before copying that file to `/output/PREDICTED.json` (offline, `env_secrets: false`); the live bot runs on your own
 machine with `CT_API_KEY` from the environment — never commit keys.
 
 ## Run it
