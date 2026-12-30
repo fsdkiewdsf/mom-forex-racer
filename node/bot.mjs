@@ -22,6 +22,7 @@
 //   MAX_ORDER_FRAC                   Max equity fraction per single order (default "0.04", steps in)
 //   MIN_ORDER_INTERVAL_SEC           Minimum seconds between orders per symbol (default "300")
 //   STOP_LOSS_FRAC                   Exit if price falls this fraction from entry/peak (default "0.004")
+//   MAX_DRAWDOWN_FRAC                Halt new entries below this drawdown from peak equity (default "0.02")
 //   DRY_RUN                          Set to "1" to log intended orders without POSTing (CT_API_KEY optional)
 //   ONCE                             Set to "1" to run a single evaluation cycle and exit
 
@@ -208,6 +209,11 @@ async function step(state) {
   );
 
   const { symbols } = state;
+  // Drawdown circuit breaker: once equity is MAX_DRAWDOWN_FRAC below its peak,
+  // no new longs (exits/stops still run) — protects the MPPM variance penalty.
+  state.peakEquity = Math.max(state.peakEquity ?? 0, equity);
+  const drawdownHalt = equity < state.peakEquity * (1 - state.maxDrawdownFrac);
+  if (drawdownHalt) console.log(`[${new Date().toISOString()}] drawdown halt: equity=${equity.toFixed(2)} peak=${state.peakEquity.toFixed(2)}`);
   const closedReason = marketClosedReason();
   if (closedReason) console.log(`[${new Date().toISOString()}] market closed (${closedReason}): warming history, no orders`);
   let grossValue = 0; // running estimate of total long notional, for the gross cap
@@ -264,8 +270,11 @@ async function step(state) {
     if (signal === null && !stopExit) continue; // Just started: hold what is open until there is a signal.
     if (stopExit) signal = -1;
     // Volatility gate: no fresh longs into a jumpy tape (exits still allowed).
-    if (signal > 0 && pos.qty <= 0 && recentVol(hist) > MAX_ENTRY_VOL) continue;
-    const targetNotional = signal > 0 ? equity * state.maxPosFrac : 0;
+    const vol = recentVol(hist);
+    if (signal > 0 && pos.qty <= 0 && (vol > MAX_ENTRY_VOL || drawdownHalt)) continue;
+    // Volatility-scaled sizing: full size only in a calm tape, scaled down to 40% as vol rises.
+    const volScale = Number.isFinite(vol) && vol > 0 ? Math.min(1, Math.max(0.4, 0.0004 / vol)) : 0.4;
+    const targetNotional = signal > 0 ? equity * state.maxPosFrac * volScale : 0;
     let deltaNotional = targetNotional - currentValue;
     if (Math.abs(deltaNotional) < equity * 0.005) continue;
     if (closedReason) continue; // never order into rollover / closure
@@ -350,6 +359,7 @@ async function main() {
   const maxOrderFrac = Math.min(maxPosFrac, Math.max(0.005, Number(process.env.MAX_ORDER_FRAC ?? '0.04')));
   const minOrderIntervalSec = Math.max(60, Number(process.env.MIN_ORDER_INTERVAL_SEC) || 300);
   const stopLossFrac = Math.min(0.02, Math.max(0.001, Number(process.env.STOP_LOSS_FRAC ?? '0.004')));
+  const maxDrawdownFrac = Math.min(0.10, Math.max(0.005, Number(process.env.MAX_DRAWDOWN_FRAC ?? '0.02')));
   const priceFeedUrl = process.env.PRICE_FEED_URL?.trim() || '';
   const referencePrices = parseReferencePrices();
   const refSingle = Number(process.env.REFERENCE_PRICE ?? '');
@@ -369,6 +379,8 @@ async function main() {
     maxOrderFrac,
     minOrderIntervalSec,
     stopLossFrac,
+    maxDrawdownFrac,
+    peakEquity: 0,
     dryRun,
     lastOrderAt: new Map(),
     entry: new Map(),

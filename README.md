@@ -7,7 +7,7 @@
 Conservative long/flat forex bot for predicted.gg (`asset_class: "fx"` only), built for MPPM(gamma=10) over five
 forex trading days: trend-filtered major pairs (EUR-USD, GBP-USD, AUD-USD, USD-CAD via Kraken public prices),
 at most 10% of equity in any single pair (8% default), 25% max gross, orders stepped in at ≤4% of equity,
-a 0.4% stop-loss/trailing exit, a volatility gate on fresh entries, ≥5 minutes between orders per pair, and
+a 0.4% stop-loss/trailing exit, volatility-scaled sizing with a gate on fresh entries, a 2% equity-drawdown circuit breaker, ≥5 minutes between orders per pair, and
 no orders during the daily 16:55–17:15 New York rollover pause or the Dec 31 17:00 NY – Jan 3 17:00 NY
 New Year/weekend closure. Every race order is tagged `mf1.<commit8>.<n>` via `RACE_COMMIT8`. Node 22,
 zero third-party dependencies; `DRY_RUN=1` logs intended orders without placing any.
